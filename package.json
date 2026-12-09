@@ -28,7 +28,9 @@
     "absorb": "tsx src/cli.ts absorb",
     "affix": "tsx src/cli.ts affix",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-concurrency=1 --import tsx tests/*.test.ts && node --test --test-concurrency=1 --import tsx tests/*.test.tsx"
+    "test": "node --test --test-concurrency=1 --import tsx tests/*.test.ts && node --test --test-concurrency=1 --import tsx tests/*.test.tsx",
+    "skills:sync": "node scripts/sync-public-skills.mjs",
+    "skills:check": "node scripts/sync-public-skills.mjs --check && node scripts/validate-skills.mjs && node scripts/validate-skills.mjs skills"
   },
   "dependencies": {
     "commander": "^12.1.0",

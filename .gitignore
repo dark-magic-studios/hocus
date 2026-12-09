@@ -15,3 +15,5 @@ graphify-out
 mcp_config.json
 _potions/
 _spells/
+/report.html
+/dashboard.html

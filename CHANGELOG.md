@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### ✨ Enhancements
+- **Public skills for `npx skills`**: a curated top-level `skills/` directory (atomic-commits, deslopify, expand-prompt, graphify, scry-tasks, whismy-injector) generated from the bundled skills by `pnpm skills:sync`, installable via `npx skills add dark-magic-studios/hocus`. Curation rule and release checklist in `docs/publishing-skills.md`.
+- **SKILL.md spec validation**: `pnpm skills:check` validates every bundled and public skill against the Agent Skills spec (name/description rules) and fails on drift between `src/templates/skills/` and `skills/`; enforced by `tests/public-skills.test.ts`.
+
+### 🧹 Housekeeping
+- **Generated `dashboard.html` no longer tracked** (still produced locally by `hocus sync`); `/report.html` and `/dashboard.html` added to `.gitignore`.
+
 ## [0.4.0] — 2026-09-23
 
 ### 🚀 Major Features

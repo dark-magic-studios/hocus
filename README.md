@@ -204,6 +204,19 @@ This puts `hocus` on your `PATH`. Run `hocus init` in any repo to get started.
 
 ---
 
+## Public skills (`npx skills`)
+
+A curated set of hocus's generic skills ships in the top-level [`skills/`](skills) directory, installable without the CLI via the [skills](https://skills.sh) CLI:
+
+```bash
+npx skills add dark-magic-studios/hocus            # all public skills
+npx skills add dark-magic-studios/hocus/graphify   # a single skill
+```
+
+The set is generated from `src/templates/skills/` by `pnpm skills:sync` and checked by `pnpm skills:check` (also enforced in tests). Persona-bound and harness-internal skills are deliberately excluded — see [docs/publishing-skills.md](docs/publishing-skills.md) for the curation rule and release checklist.
+
+---
+
 ## Commands
 
 ### `hocus` / `hocus tui`
@@ -441,6 +454,8 @@ npm run typecheck # run TypeScript check
 ## Directory Layout
 
 ```
+skills/                     # curated public skills, installable via `npx skills add` (generated — see scripts/sync-public-skills.mjs)
+scripts/                    # maintenance scripts (public-skill sync, SKILL.md validation)
 src/
 ├── cli.ts                  # CLI entrypoint & commander configuration
 ├── commands/               # init, cast, skill add, sync handlers
