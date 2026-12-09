@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### ✨ Enhancements
+- **Publishable skills for `npx skills`**: a curated `skills/` directory at the repo root now ships 13 cast-independent Agent Skills (valid SKILL.md frontmatter + `license: MIT`), installable via `npx skills add dark-magic-studios/hocus`. Persona-bound and cast-referencing skills stay bundled-only; `tests/published-skills.test.ts` enforces the format, the curation bar, and drift against the bundled sources.
+
+### 🔧 Internal
+- Removed stale standalone `scripts/absorb.ts` / `scripts/affix.ts` wrappers — use the `hocus absorb` / `hocus affix` commands instead.
+
 ## [0.4.0] — 2026-09-23
 
 ### 🚀 Major Features
