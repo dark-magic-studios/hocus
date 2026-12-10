@@ -225,15 +225,16 @@ program
   .option("--create", "create a new custom cast JSON template")
   .option("--delete", "delete a custom cast definition")
   .option("--label <label>", "human-readable label when creating a custom cast")
+  .option("--prompt [theme]", "also write an agent prompt for generating the cast's names (.hocus/casts/<id>.prompt.md); optional value sets the theme")
   .option("--dry-run", "preview changes without modifying files")
-  .action(async (castName: string | undefined, opts: { list?: boolean; create?: boolean; delete?: boolean; label?: string; dryRun?: boolean }) => {
+  .action(async (castName: string | undefined, opts: { list?: boolean; create?: boolean; delete?: boolean; label?: string; prompt?: string | boolean; dryRun?: boolean }) => {
     if (opts.list) {
       await runRecast({ repoRoot: process.cwd(), castName: castName ?? "", list: true });
       return;
     }
     if (opts.create) {
       if (!castName) throw new Error("cast id required — e.g. hocus recast my-team --create");
-      await runRecast({ repoRoot: process.cwd(), castName, create: true, label: opts.label });
+      await runRecast({ repoRoot: process.cwd(), castName, create: true, label: opts.label, prompt: opts.prompt });
       return;
     }
     if (opts.delete) {
@@ -245,7 +246,7 @@ program
       await runRecast({ repoRoot: process.cwd(), castName: "", list: true });
       return;
     }
-    await runRecast({ repoRoot: process.cwd(), castName, dryRun: opts.dryRun });
+    await runRecast({ repoRoot: process.cwd(), castName, dryRun: opts.dryRun, prompt: opts.prompt });
   });
 
 program
