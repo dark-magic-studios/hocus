@@ -1,0 +1,6 @@
+3. **Create the cast's name instructions with the user.** The personas are based on the bundled SOUL files (Silicon Valley characters) — the SOULs never change; a cast only renames the characters (display names) and the skill prefixes. The user has chosen the **{{castLabel}}** cast (`{{cast}}`). Do the following:
+   - Confirm with the user whether to keep the **{{castLabel}}** naming, or define a custom cast with their own theme and names.
+   - For a custom cast, agree on a cast id and label, then write the name mapping to `.hocus/casts/<id>.json` following `docs/custom-casts.md`: `{ "label": "...", "personas": { "<valley-slug>": { "character": "<slug>", "display_name": "<name>" } } }`, keyed by the bundled Silicon Valley SOUL slugs (richard, jared, gilfoyle, dinesh, erlich, gavin, laurie, monica, peter-gregory, russ, ...).
+   - Use the chosen names consistently for every persona, skill id, and reference from here on. Never mix names from two casts.
+   - Record the active cast in `.hocus/config.json` (`{ "cast": "<id>" }`) and remind the user to run `hocus recast <id>` then `hocus cast` so compiled provider files pick up the new names.
+   - This prompt lives in `.hocus/cast-prompt.md` — the user can edit it to change how cast names are chosen on future runs.

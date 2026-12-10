@@ -29,10 +29,12 @@ export const BUNDLED_PERSONAS_DIR = path.join(PACKAGE_ROOT, "src", "personas");
 export const BUNDLED_SKILLS_DIR = path.join(PACKAGE_ROOT, "src", "templates", "skills");
 export const BUNDLED_RULES_DIR = path.join(PACKAGE_ROOT, "src", "templates", "rules");
 export const BUNDLED_SPELLS_DIR = path.join(PACKAGE_ROOT, "src", "templates", "spells");
+export const BUNDLED_PROMPTS_DIR = path.join(PACKAGE_ROOT, "src", "templates", "prompts");
 
 export const PROJECT_PERSONAS_DIR = (repoRoot: string) => path.join(repoRoot, ".hocus", "personas");
 export const PROJECT_CASTS_DIR = (repoRoot: string) => path.join(repoRoot, ".hocus", "casts");
 export const PROJECT_CONFIG_FILE = (repoRoot: string) => path.join(repoRoot, ".hocus", "config.json");
+export const PROJECT_CAST_PROMPT_FILE = (repoRoot: string) => path.join(repoRoot, ".hocus", "cast-prompt.md");
 export const PROJECT_POTIONS_DIR = (repoRoot: string) => path.join(repoRoot, ".hocus", "_potions");
 export const PROJECT_SPELLS_DIR = (repoRoot: string) => path.join(repoRoot, ".hocus", "_spells");
 export const PROJECT_SKILLS_DIR = (repoRoot: string) => path.join(repoRoot, ".agents", "skills");

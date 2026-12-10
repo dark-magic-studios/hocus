@@ -142,3 +142,11 @@ The dashboard can toggle display with `?cast=valley` or `?cast=occult` without c
 | `hocus recast <cast>` | Switch cast on an existing project |
 | `hocus cast` | Compile personas to Claude/Codex/Cursor/etc. |
 | `hocus absorb` | Remove one persona and migrate its agents (not cast switching) |
+
+## Customizing the initial cast prompt
+
+Step 3 of the `hocus init` prompt (the part passed to the agent you select, which
+creates the cast's name instructions) lives in `src/templates/prompts/cast-naming.md`.
+On init it is copied to `.hocus/cast-prompt.md` in the project — edit that file to
+change how cast names are chosen on future runs; `hocus init` never overwrites it.
+The bundled template is used as the fallback whenever the project copy is missing.

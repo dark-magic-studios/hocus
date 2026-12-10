@@ -9,9 +9,11 @@ import {
   BUNDLED_SKILLS_DIR,
   BUNDLED_RULES_DIR,
   BUNDLED_SPELLS_DIR,
+  BUNDLED_PROMPTS_DIR,
   PROJECT_PERSONAS_DIR,
   PROJECT_RULES_DIR,
   PROJECT_SPELLS_DIR,
+  PROJECT_CAST_PROMPT_FILE,
 } from "../utils/paths.js";
 import { parseSoulFile } from "../schema/soul.js";
 import { installSkill, writeCompiledFile } from "../utils/files.js";
@@ -158,7 +160,33 @@ import { initializeAgentPlugin, installRtk, installGraphify } from "../utils/plu
 
 const FOUNDER_SOUL = "peter-gregory";
 
-function buildInitPrompt(cast: Cast, commandCode = false, copilot = false): string {
+function defaultCastNamingPrompt(cast: Cast): string {
+  return cast === "valley"
+    ? `3. **Confirm the naming convention is Silicon Valley.** The user has chosen the **Silicon Valley** cast — personas use Silicon Valley character names (Richard, Jared, Gilfoyle, Dinesh, Erlich, Gavin, Laurie, Monica, Peter Gregory, Russ, etc.) and skills are prefixed with those names (e.g. /richard-draft-potion, /jared-orchestrate, /gilfoyle-pr-review). Use Silicon Valley names consistently for all personas, skills, and references. Do not mix in wizard names.`
+    : `3. **Confirm the naming convention is Wizards.** The user has chosen the **Wizard** cast — personas use wizard names (Merlin, Roger Bacon, Zoroaster, Flamel, Circe, The Apprentice, John Dee, Nostradamus, Midas, Prospero, etc.) and skills are prefixed with those names (e.g. /merlin-draft-potion, /roger-bacon-orchestrate, /zoroaster-pr-review). Use wizard names consistently for all personas, skills, and references. Do not mix in Silicon Valley names.`;
+}
+
+/**
+ * Load the customizable initial cast prompt. Prefers the project's own
+ * `.hocus/cast-prompt.md` (user-editable), then the bundled template at
+ * `src/templates/prompts/cast-naming.md`, then the built-in default.
+ * `{{cast}}` / `{{castLabel}}` placeholders are filled with the active cast.
+ */
+export async function loadCastNamingPrompt(repoRoot: string, cast: Cast): Promise<string> {
+  const fill = (text: string) =>
+    text.replaceAll("{{cast}}", cast).replaceAll("{{castLabel}}", describeCast(cast));
+  const projectFile = PROJECT_CAST_PROMPT_FILE(repoRoot);
+  if (await pathExists(projectFile)) {
+    return fill(await readFile(projectFile, "utf8"));
+  }
+  const bundledFile = path.join(BUNDLED_PROMPTS_DIR, "cast-naming.md");
+  if (await pathExists(bundledFile)) {
+    return fill(await readFile(bundledFile, "utf8"));
+  }
+  return defaultCastNamingPrompt(cast);
+}
+
+export function buildInitPrompt(cast: Cast, commandCode = false, copilot = false, castNamingPrompt?: string): string {
   const base = `scan the repository for its dependencies and tech stack. then, before proceeding with any setup:
 
 1. **Confirm the tech stack with the user.** Present what you found: languages, frameworks, package manager, databases, cloud providers, CI/CD, and any notable tools or patterns. Ask the user to confirm or correct — do not proceed until they've validated it.
@@ -167,10 +195,7 @@ function buildInitPrompt(cast: Cast, commandCode = false, copilot = false): stri
 
 Only after the user has confirmed both the tech stack and product definition should you proceed with the rest of the setup.`;
 
-  const naming =
-    cast === "valley"
-      ? `3. **Confirm the naming convention is Silicon Valley.** The user has chosen the **Silicon Valley** cast — personas use Silicon Valley character names (Richard, Jared, Gilfoyle, Dinesh, Erlich, Gavin, Laurie, Monica, Peter Gregory, Russ, etc.) and skills are prefixed with those names (e.g. /richard-draft-potion, /jared-orchestrate, /gilfoyle-pr-review). Use Silicon Valley names consistently for all personas, skills, and references. Do not mix in wizard names.`
-      : `3. **Confirm the naming convention is Wizards.** The user has chosen the **Wizard** cast — personas use wizard names (Merlin, Roger Bacon, Zoroaster, Flamel, Circe, The Apprentice, John Dee, Nostradamus, Midas, Prospero, etc.) and skills are prefixed with those names (e.g. /merlin-draft-potion, /roger-bacon-orchestrate, /zoroaster-pr-review). Use wizard names consistently for all personas, skills, and references. Do not mix in Silicon Valley names.`;
+  const naming = castNamingPrompt ?? defaultCastNamingPrompt(cast);
 
   const tail = `Then create a team of 5-10 agents and skills and ask the user to accept/tweak each of them. each of them should have a soul based on a soul from this repository which will dictate the tone and output of the agent. also include specialized skills for this repository (for example a new-component or new-hook for frontend and new-controller or new-model for backend). the team must include an orchestrator agent whose job is to (1) maintain battle plans — structured markdown files that break down active goals into phases, tasks, and owners — and keep them up to date as work progresses, and (2) read the planner's task queue and delegate individual tasks to the appropriate specialized sub-agents by spawning them with the right context. create a hocus.md with the agents to be created, mark them as done once you've stopped working on them and after all are done build the initial dashboard.html for this the project. also set up the project's foundational documents: PRODUCT.md (product vision, goals, target users), AGENTS.md (registry of all created agents), MEMORY.md (persistent memory index), and TASKS.md (current work items). starter spells (atomic conventions, templates, hooks, and guardrails) have been installed under _spells/ (incantations/, wards/, curses/) — adhere to them and create additional spells as conventions emerge. fill each with real content derived from the repository — not placeholder text. skills and MCP servers have been pre-installed in the agent plugin under .agents/plugins/ (following agent-plugins.org convention), in .agents/mcp_config.json (following agy CLI convention), and .agents/skills/ — reference them when creating agents, and create additional project-specific skills as needed. workspace rules and coding guidelines have been installed under .agents/rules/ (architecture, subagent conventions, token efficiency, commit hygiene, testing standards, etc.) — adhere to them and reference them when configuring the project and defining agent roles. RTK and graphify have also been configured across providers.`;
 
@@ -735,7 +760,21 @@ export async function runInit({
 
   // 2. Parse the founder soul (transformed, cast-aware) and fire an interactive
   //    agent session with its body as the system prompt and the cast-aware init task.
-  const initPrompt = buildInitPrompt(cast, useCommandCode, useCopilot);
+  // 1i. Drop the customizable cast prompt into the project (never overwriting
+  //     a user-edited copy) so cast naming stays user-tunable on future runs.
+  const castPromptFile = PROJECT_CAST_PROMPT_FILE(repoRoot);
+  const bundledCastPrompt = path.join(BUNDLED_PROMPTS_DIR, "cast-naming.md");
+  if (!(await pathExists(castPromptFile))) {
+    if (dryRun) {
+      log.planned(path.relative(repoRoot, castPromptFile));
+    } else if (await pathExists(bundledCastPrompt)) {
+      await ensureDir(path.dirname(castPromptFile));
+      await copy(bundledCastPrompt, castPromptFile);
+      log.ok(`installed customizable cast prompt to ${path.relative(repoRoot, castPromptFile)}`);
+    }
+  }
+  const castNamingPrompt = await loadCastNamingPrompt(repoRoot, cast);
+  const initPrompt = buildInitPrompt(cast, useCommandCode, useCopilot, castNamingPrompt);
   let founder: ReturnType<typeof parseSoulFile>;
   if (dryRun) {
     const founderRaw = await readFile(path.join(BUNDLED_PERSONAS_DIR, `${FOUNDER_SOUL}.soul.md`), "utf8");
