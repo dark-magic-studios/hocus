@@ -5,7 +5,6 @@ dist/
 .DS_Store
 .code-review-graph
 code-review-graph
-graphify-out
 .commandcode/
 .cursor/
 .codex/

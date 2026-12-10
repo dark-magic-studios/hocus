@@ -3,10 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { initializeAgentPlugin, installGraphify } from "../src/utils/plugin.js";
+import { initializeAgentPlugin } from "../src/utils/plugin.js";
 import type { HarnessChoices } from "../src/utils/harness.js";
 
-// Stub: every `which` lookup fails, so no real agy/rtk/graphify ever runs.
+// Stub: every `which` lookup fails, so no real agy/rtk ever runs.
 const spawnFn = (() => ({ status: 1 })) as any;
 
 const origLog = console.log;
@@ -105,7 +105,7 @@ test("initializeAgentPlugin warns on unparseable root mcp_config.json", async ()
   }
 });
 
-test("initializeAgentPlugin + installGraphify are idempotent", async () => {
+test("initializeAgentPlugin is idempotent", async () => {
   const dir = makeTmpDir();
   try {
     writeFile(dir, ".agents/mcp_config.json", JSON.stringify({ mcpServers: { mine: { command: "x" } } }));
@@ -113,7 +113,6 @@ test("initializeAgentPlugin + installGraphify are idempotent", async () => {
 
     const run = async () => {
       await initializeAgentPlugin(dir, choices, { spawnFn });
-      await installGraphify(dir, { spawnFn });
     };
 
     await run();
@@ -138,7 +137,6 @@ test("no written config references the nonexistent @anthropic-ai/context7 packag
     );
 
     await initializeAgentPlugin(dir, choices, { spawnFn });
-    await installGraphify(dir, { spawnFn });
 
     const files = snapshot(dir);
     for (const [rel, content] of Object.entries(files)) {
@@ -155,47 +153,10 @@ test("no written config references the nonexistent @anthropic-ai/context7 packag
   }
 });
 
-test("installGraphify preserves existing opencode.json keys and appends plugin once", async () => {
-  const dir = makeTmpDir();
-  try {
-    writeFile(
-      dir,
-      ".opencode/opencode.json",
-      JSON.stringify({ $schema: "https://opencode.ai/config.json", model: "x/y", plugin: ["./plugins/other.js"] }),
-    );
-
-    await installGraphify(dir, { spawnFn });
-    await installGraphify(dir, { spawnFn });
-
-    const config = readJson(dir, ".opencode/opencode.json");
-    assert.equal(config.$schema, "https://opencode.ai/config.json");
-    assert.equal(config.model, "x/y");
-    assert.deepEqual(config.plugin, ["./plugins/other.js", "./plugins/graphify.js"]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("installGraphify leaves unparseable opencode.json byte-identical", async () => {
-  const dir = makeTmpDir();
-  try {
-    const broken = "{ plugin: [";
-    writeFile(dir, ".opencode/opencode.json", broken);
-
-    await installGraphify(dir, { spawnFn });
-
-    assert.equal(fs.readFileSync(path.join(dir, ".opencode", "opencode.json"), "utf8"), broken);
-    assert.ok(logged.some((line) => line.includes("opencode.json")));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test("dryRun writes no MCP or opencode config files", async () => {
   const dir = makeTmpDir();
   try {
     await initializeAgentPlugin(dir, choices, { dryRun: true, spawnFn });
-    await installGraphify(dir, { dryRun: true, spawnFn });
     assert.deepEqual(snapshot(dir), {});
     assert.ok(logged.some((line) => line.includes("mcp_config.json")));
   } finally {

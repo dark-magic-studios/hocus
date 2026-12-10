@@ -41,7 +41,7 @@ In both cases `aliases` is normalized to `{ valley: <ValleyDisplay>, occult: <Wi
 
 #### 2. Persona-bound skills
 
-16 skills are persona-specific and are renamed to match the cast (`PERSONA_SKILL_IDS` in `src/utils/cast.ts:45`). Generic skills (`atomic-commits`, `graphify`, `harness-report`, `project-update`, etc.) are **not** renamed and are identical in both casts.
+16 skills are persona-specific and are renamed to match the cast (`PERSONA_SKILL_IDS` in `src/utils/cast.ts:45`). Generic skills (`atomic-commits`, `harness-report`, `project-update`, etc.) are **not** renamed and are identical in both casts.
 
 | Valley skill ID | Wizard skill ID | Role |
 |---|---|---|
@@ -143,6 +143,12 @@ Skill prefix variants normalize hyphens/casing: `bighead` ↔ `big-head`/`baba-y
 
 ---
 
+## Global ~/.hocus (meta-harness model)
+
+Hocus is moving to a single user-level working directory: `~/.hocus` (itself a git repo) holds your global personas, casts, memory, per-project profiles, potions, and ledger — and applies across every repo. Repos keep only compiled provider output plus an `AGENTS.md` pointer. Resolution order per agent: **global persona < project override < compiled file**; `hocus persona list` shows which layer won. See [docs/global-hocus.md](docs/global-hocus.md) for the layout and the new commands (`hocus migrate-global`, `hocus scan`, `hocus persona new/tweak/list`, `hocus memory …`). Until you run `hocus migrate-global` in a repo, the legacy per-project `.hocus/` keeps working unchanged.
+
+---
+
 ## Interactive Command Deck (TUI)
 
 Running `hocus` (or `hocus tui`) launches an interactive Terminal User Interface (TUI) command deck built for managing personas, tracking battle plans, chatting with agents, and monitoring repo compilation state.
@@ -223,7 +229,7 @@ Run once in the repo where you want the harness. Writes main entrypoint files (`
 In a terminal, `hocus init` opens a wizard (↑/↓ move, Space toggles, Enter confirms, Esc goes back):
 
 1. **Cast** — Wizards or Silicon Valley.
-2. **Providers** — a checklist of Claude Code, Codex, OpenCode, Cursor, Antigravity, Command Code and GitHub Copilot, pre-ticked from the saved config or from what's detected in the repo. Only ticked providers get files, RTK/graphify setup and MCP config.
+2. **Providers** — a checklist of Claude Code, Codex, OpenCode, Cursor, Antigravity, Command Code and GitHub Copilot, pre-ticked from the saved config or from what's detected in the repo. Only ticked providers get files, RTK setup and MCP config.
 3. **Format** (only when Claude Code, Cursor or Antigravity is ticked):
    - **Plugin** — one bundle at `.agents/plugins/<name>-plugin/` that each tool loads through its own manifest: `.claude-plugin/plugin.json` + `.mcp.json` + `claude/agents/` for Claude Code, `.cursor-plugin/plugin.json` + `mcp.json` + `cursor/agents/` + `cursor/rules/` for Cursor, `plugin.json` + `mcp_config.json` + `agents/<name>/agent.md` for Antigravity, and a shared `skills/`. Repo-root `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json` list the bundle, and `.claude/settings.json` registers and enables it (`extraKnownMarketplaces` + `enabledPlugins`). Claude Code only accepts explicit agent file paths, so hocus refreshes the manifests' `agents`/`rules` lists after the founder session and on every `hocus cast`.
    - **Solo** — files go straight into `.claude/`, `.cursor/` and `.agents/`.

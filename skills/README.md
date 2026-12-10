@@ -33,7 +33,6 @@ must match `name`), plus `license: MIT`.
 | `atomic-commits` | One logical change per commit, conventional messages |
 | `deslopify` | Strip AI boilerplate and filler from code and docs |
 | `expand-prompt` | Turn a vague request into a structured prompt |
-| `graphify` | Build a queryable knowledge graph from any input |
 | `project-update` | Keep TASKS.md / MEMORY.md / AGENTS.md current |
 | `recruit-agent` | Scan a project and create tailored agent personas |
 | `recruit-assessment` | Audit agent/skill config for gaps and redundancy |
