@@ -255,7 +255,7 @@ test("runInit plugin format lays out a Claude Code / Cursor / Antigravity plugin
     // Cursor manifest, MCP and marketplace
     const cursorManifest = await readJson(path.join(pluginDir, ".cursor-plugin", "plugin.json"));
     assert.deepEqual(cursorManifest.agents, []);
-    assert.deepEqual(cursorManifest.rules, ["./cursor/rules/graphify.mdc", "./cursor/rules/rtk.mdc"]);
+    assert.deepEqual(cursorManifest.rules, ["./cursor/rules/rtk.mdc"]);
     assert.equal(cursorManifest.mcpServers, "./mcp.json");
     assert.ok((await readJson(path.join(pluginDir, "mcp.json"))).mcpServers.sequentialthinking);
     const cursorMarket = await readJson(path.join(dir, ".cursor-plugin", "marketplace.json"));
@@ -273,7 +273,6 @@ test("runInit plugin format lays out a Claude Code / Cursor / Antigravity plugin
     assert.equal(await pathExists(path.join(dir, ".agents", "skills", "atomic-commits", "SKILL.md")), true);
     assert.equal(await pathExists(path.join(pluginDir, "skills", "atomic-commits", "SKILL.md")), true);
     assert.equal(await isSymlink(path.join(pluginDir, "skills", "atomic-commits")), false);
-    assert.equal(await pathExists(path.join(pluginDir, "skills", "graphify", "SKILL.md")), true);
 
     // MCP source of truth (AGY CLI format)
     const agyWorkspaceConfig = await readJson(path.join(dir, ".agents", "mcp_config.json"));
@@ -282,18 +281,13 @@ test("runInit plugin format lays out a Claude Code / Cursor / Antigravity plugin
       args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
     });
 
-    // RTK + graphify: Cursor rules ship inside the plugin
+    // RTK: Cursor rules ship inside the plugin
     assert.match(
       await readFile(path.join(dir, ".agents", "rules", "antigravity-rtk-rules.md"), "utf8"),
       /Rust Token Killer/,
     );
     assert.equal(await pathExists(path.join(pluginDir, "cursor", "rules", "rtk.mdc")), true);
-    assert.equal(await pathExists(path.join(pluginDir, "cursor", "rules", "graphify.mdc")), true);
     assert.equal(await pathExists(path.join(dir, ".opencode", "plugins", "rtk.js")), true);
-    assert.equal(await pathExists(path.join(dir, ".agents", "rules", "graphify.md")), true);
-    assert.equal(await pathExists(path.join(dir, ".agents", "workflows", "graphify.md")), true);
-    assert.equal(await pathExists(path.join(dir, ".opencode", "plugins", "graphify.js")), true);
-    assert.equal(await pathExists(path.join(dir, ".opencode", "opencode.json")), true);
 
     // Codex uses native project-agent TOML files and discovers the shared
     // .agents/skills directory directly.

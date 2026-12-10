@@ -101,7 +101,7 @@ const SKILL_PREFIX_TO_VALLEY: Record<string, string> = {
 };
 
 // Skills that are persona-specific and should be renamed when cast switches.
-// Generic skills (atomic-commits, graphify, etc.) are not renamed.
+// Generic skills (atomic-commits, etc.) are not renamed.
 export const PERSONA_SKILL_IDS = new Set([
   "bighead-dumb-test",
   "dinesh-pr-feedback",
