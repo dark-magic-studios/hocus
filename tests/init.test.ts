@@ -1,3 +1,4 @@
+import "./global-dir-setup.js";
 import path from "node:path";
 import fsExtra from "fs-extra";
 const { pathExists, readJson, readFile, readdir, outputFile, outputJson } = fsExtra;
@@ -239,12 +240,17 @@ test("runInit plugin format lays out a Claude Code / Cursor / Antigravity plugin
     assert.equal(agyManifest.$schema, "https://antigravity.google/schemas/v1/plugin.json");
     assert.equal(agyManifest.name, "sample-app-plugin");
     assert.ok((await readJson(path.join(pluginDir, "mcp_config.json"))).mcpServers.context7);
+    assert.deepEqual((await readJson(path.join(pluginDir, "mcp_config.json"))).mcpServers["context-mode"], {
+      command: "npx",
+      args: ["-y", "context-mode"],
+    });
 
     // Claude Code manifest, MCP, marketplace, and project settings enabling it
     const claudeManifest = await readJson(path.join(pluginDir, ".claude-plugin", "plugin.json"));
     assert.equal(claudeManifest.name, "sample-app-plugin");
     assert.deepEqual(claudeManifest.agents, []);
     assert.ok((await readJson(path.join(pluginDir, ".mcp.json"))).mcpServers["code-review-graph"]);
+    assert.ok((await readJson(path.join(pluginDir, ".mcp.json"))).mcpServers["context-mode"], "context-mode ships by default");
     const claudeMarket = await readJson(path.join(dir, ".claude-plugin", "marketplace.json"));
     assert.equal(claudeMarket.name, "sample-app-harness");
     assert.deepEqual(claudeMarket.plugins[0].source, "./.agents/plugins/sample-app-plugin");
@@ -644,6 +650,10 @@ test("runInit passes MCP configuration to agy CLI when agy is installed", async 
       "-y",
       "@upstash/context7-mcp",
     ]);
+
+    const cmCall = agyMcpCalls.find((c) => c.args?.[2] === "context-mode");
+    assert.ok(cmCall, "expected context-mode to be added to agy by default");
+    assert.deepEqual(cmCall?.args, ["mcp", "add", "context-mode", "--", "npx", "-y", "context-mode"]);
   } finally {
     cleanupRepo(dir);
   }

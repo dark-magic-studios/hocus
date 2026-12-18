@@ -92,6 +92,14 @@ export function PotionsTab() {
         <Text color={palette.violet}>{`${hocusStatus?.agentCount ?? 0} agents `}</Text>
         <Text color={palette.dim}>│ </Text>
         <Text color={palette.text}>{`${hocusStatus?.skillCount ?? 0} skills `}</Text>
+        {hocusStatus?.agents && hocusStatus.agents.length > 0 ? (
+          <>
+            <Text color={palette.dim}>│ </Text>
+            <Text color={palette.dim}>
+              {hocusStatus.agents.map((a) => `${a.id}:${a.layers.join('+')}`).join(' ')}
+            </Text>
+          </>
+        ) : null}
       </Text>
       <Text color={hocusStatus?.isUpToDate ? palette.green : palette.amber} bold>
         {hocusStatus?.isUpToDate ? '● Up-to-date' : '▲ Out-of-date'}

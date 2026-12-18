@@ -9,12 +9,14 @@ import { ALL_COMPILERS } from "../../compilers/index.js";
 import { OPENCODE_AGENT_DIR } from "../../compilers/opencode.js";
 import {
   BUNDLED_SKILLS_DIR,
+  GLOBAL_LEDGER_FILE,
+  GLOBAL_POTIONS_DIR,
   PROJECT_LEDGER_FILE,
-  PROJECT_PERSONAS_DIR,
   PROJECT_SKILLS_DIR,
   PROJECT_POTIONS_DIR,
   PROJECT_SPELLS_DIR,
 } from "../../utils/paths.js";
+import { listResolvedSouls } from "../../utils/resolve.js";
 import { readSpells } from "../../schema/spell.js";
 import type { Agent, DeckData, LedgerEntry, Skill, Potion, SpellItem, Tier, Ward } from "./types.js";
 
@@ -80,32 +82,49 @@ export async function loadDeck(cwd: string): Promise<DeckData> {
 }
 
 async function loadAgents(cwd: string, warnings: string[]): Promise<Agent[]> {
-  const dir = PROJECT_PERSONAS_DIR(cwd);
-  if (!(await pathExists(dir))) return [];
+  // Resolved cast: global ~/.hocus personas + per-project overrides, with the
+  // legacy per-project dir as fallback when no global store exists. A malformed
+  // soul anywhere degrades to the legacy read so one bad file can't blank the deck.
+  let souls;
+  try {
+    souls = await listResolvedSouls(cwd);
+  } catch (e) {
+    warnings.push(`resolved cast failed (${e instanceof Error ? e.message : String(e)}) — falling back to .hocus/personas/`);
+    souls = undefined;
+  }
 
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".soul.md"));
   const agents: Agent[] = [];
+  const pushSoul = (soul: ReturnType<typeof parseSoulFile>, layers?: string[]) => {
+    const tier: Tier = soul.tier ?? (soul.parent ? "familiar" : "circle");
+    agents.push({
+      id: soul.character,
+      name: soul.display_name,
+      role: soul.role,
+      tier,
+      status: "idle",
+      glyph: soul.glyph,
+      parentId: soul.parent,
+      scope: soul.scope,
+      soulPath: soul.sourcePath,
+      aliases: soul.aliases,
+      layers,
+    });
+  };
 
-  for (const file of files) {
-    const fullPath = path.join(dir, file);
-    try {
-      const soul = parseSoulFile(fullPath);
-      const tier: Tier = soul.tier ?? (soul.parent ? "familiar" : "circle");
-      agents.push({
-        id: soul.character,
-        name: soul.display_name,
-        role: soul.role,
-        tier,
-        status: "idle",
-        glyph: soul.glyph,
-        parentId: soul.parent,
-        scope: soul.scope,
-        soulPath: fullPath,
-        aliases: soul.aliases,
-      });
-    } catch (e) {
-      const message = e instanceof SoulValidationError ? e.message : String(e);
-      warnings.push(`malformed SOUL.md: ${path.relative(cwd, fullPath)} — ${message}`);
+  if (souls) {
+    for (const soul of souls) pushSoul(soul, soul.layers);
+  } else {
+    const dir = path.join(cwd, ".hocus", "personas");
+    if (!(await pathExists(dir))) return [];
+    const files = (await readdir(dir)).filter((f) => f.endsWith(".soul.md"));
+    for (const file of files) {
+      const fullPath = path.join(dir, file);
+      try {
+        pushSoul(parseSoulFile(fullPath), ["project"]);
+      } catch (e) {
+        const message = e instanceof SoulValidationError ? e.message : String(e);
+        warnings.push(`malformed SOUL.md: ${path.relative(cwd, fullPath)} — ${message}`);
+      }
     }
   }
 
@@ -143,7 +162,8 @@ function hasCycle(start: Agent, byId: Map<string, Agent>): boolean {
 }
 
 async function loadPotions(cwd: string, warnings: string[]): Promise<Potion[]> {
-  const dir = PROJECT_POTIONS_DIR(cwd);
+  // Global store first (meta-harness pivot); legacy per-project dir as fallback.
+  const dir = (await pathExists(GLOBAL_POTIONS_DIR)) ? GLOBAL_POTIONS_DIR : PROJECT_POTIONS_DIR(cwd);
   if (!(await pathExists(dir))) return [];
 
   const files = (await readdir(dir)).filter((f) => f.endsWith(".md"));
@@ -304,7 +324,8 @@ async function loadWards(cwd: string): Promise<Ward[]> {
 }
 
 async function loadLedger(cwd: string, warnings: string[]): Promise<LedgerEntry[]> {
-  const file = PROJECT_LEDGER_FILE(cwd);
+  // Global ledger first (meta-harness pivot); legacy per-project file as fallback.
+  const file = (await pathExists(GLOBAL_LEDGER_FILE)) ? GLOBAL_LEDGER_FILE : PROJECT_LEDGER_FILE(cwd);
   if (!(await pathExists(file))) return [];
 
   const raw = await readFile(file, "utf8");

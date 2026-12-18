@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 /**
@@ -41,3 +42,30 @@ export const PROJECT_RULES_DIR = (repoRoot: string) => path.join(repoRoot, ".age
 export const PROJECT_PLUGINS_DIR = (repoRoot: string) => path.join(repoRoot, ".agents", "plugins");
 export const PROJECT_LEDGER_FILE = (repoRoot: string) => path.join(repoRoot, ".hocus", "ledger.jsonl");
 export const PROJECT_MCP_CONFIG_FILE = (repoRoot: string) => path.join(repoRoot, ".agents", "mcp_config.json");
+
+/**
+ * Global meta-harness working directory (meta-harness pivot, approved
+ * 2026-12-08): ~/.hocus is the user-level store shared across projects and
+ * is itself a git repo. Per-project <repo>/.hocus shrinks to a pointer file;
+ * compiled provider output stays in the repo.
+ */
+// Overridable via HOCUS_GLOBAL_DIR (tests, power users); defaults to ~/.hocus.
+export const GLOBAL_HOCUS_DIR = process.env.HOCUS_GLOBAL_DIR
+  ? path.resolve(process.env.HOCUS_GLOBAL_DIR)
+  : path.join(os.homedir(), ".hocus");
+export const GLOBAL_PERSONAS_DIR = path.join(GLOBAL_HOCUS_DIR, "personas");
+export const GLOBAL_CASTS_DIR = path.join(GLOBAL_HOCUS_DIR, "casts");
+export const GLOBAL_CONFIG_FILE = path.join(GLOBAL_HOCUS_DIR, "config.json");
+export const GLOBAL_MEMORY_DIR = path.join(GLOBAL_HOCUS_DIR, "memory");
+export const GLOBAL_POTIONS_DIR = path.join(GLOBAL_HOCUS_DIR, "_potions");
+export const GLOBAL_LEDGER_FILE = path.join(GLOBAL_HOCUS_DIR, "ledger.jsonl");
+
+/** Per-project slot inside the global store: profile + persona overrides. */
+export const globalProjectDir = (projectName: string) => path.join(GLOBAL_HOCUS_DIR, "projects", projectName);
+export const GLOBAL_PROJECT_PROFILE_FILE = (projectName: string) =>
+  path.join(globalProjectDir(projectName), "profile.json");
+export const globalProjectPersonasDir = (projectName: string) =>
+  path.join(globalProjectDir(projectName), "personas");
+
+/** Pointer left in a migrated repo so tooling still finds .hocus. */
+export const PROJECT_POINTER_CONFIG = { global: true } as const;

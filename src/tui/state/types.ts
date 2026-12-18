@@ -14,6 +14,8 @@ export interface Agent {
   scope?: string;
   soulPath: string;
   aliases?: { valley?: string; occult?: string };
+  /** Resolution layers that produced this agent (global < project-override < project). */
+  layers?: string[];
 }
 
 export interface Potion {

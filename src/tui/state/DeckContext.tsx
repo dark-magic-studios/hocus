@@ -20,6 +20,7 @@ const EMPTY: DeckData = {
   status: {
     installed: false,
     agentCount: 0,
+    agents: [],
     skillCount: 0,
     isUpToDate: false,
     statusMessage: 'Not installed (run hocus init)',

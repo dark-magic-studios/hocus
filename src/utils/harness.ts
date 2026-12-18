@@ -55,6 +55,8 @@ export interface HarnessConfig {
   symlinks?: boolean;
   runner?: string;
   pluginName?: string;
+  /** Meta-harness pivot (DMS-699): this repo's state lives in the global ~/.hocus store. */
+  global?: boolean;
 }
 
 export function isTargetId(value: string): value is TargetId {
@@ -186,6 +188,7 @@ export async function readHarnessConfig(repoRoot: string): Promise<HarnessConfig
     if (typeof parsed.symlinks === "boolean") config.symlinks = parsed.symlinks;
     if (typeof parsed.runner === "string") config.runner = parsed.runner;
     if (typeof parsed.pluginName === "string") config.pluginName = parsed.pluginName;
+    if (typeof parsed.global === "boolean") config.global = parsed.global;
     return config;
   } catch {
     return {};

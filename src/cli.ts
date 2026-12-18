@@ -12,6 +12,10 @@ import { runUpgrade, resolveUpgradeScope } from "./commands/upgrade.js";
 import { runAbsorb } from "./commands/absorb.js";
 import { runAffix } from "./commands/affix.js";
 import { runRecast } from "./commands/recast-cast.js";
+import { runMigrateGlobal } from "./commands/migrate.js";
+import { runScan } from "./commands/scan.js";
+import { runPersonaNew, runPersonaTweak, runPersonaList } from "./commands/persona.js";
+import { createMemoryStore } from "./memory/store.js";
 import { launchTui } from "./tui/index.js";
 import type { TargetId } from "./compilers/types.js";
 import { log } from "./utils/log.js";
@@ -285,6 +289,100 @@ program
       });
     },
   );
+
+program
+  .command("migrate-global")
+  .description("move per-project .hocus state into the global ~/.hocus working directory (dry-run unless --apply; never overwrites)")
+  .option("--dry-run", "print the migration plan without touching the filesystem (default)")
+  .option("--apply", "perform the move — requires the user's explicit approval for this repo")
+  .action(async (opts: { dryRun?: boolean; apply?: boolean }) => {
+    await runMigrateGlobal({ repoRoot: process.cwd(), dryRun: opts.dryRun, apply: opts.apply });
+  });
+
+program
+  .command("scan")
+  .description("scan the repo into the global project profile at ~/.hocus/projects/<name>/profile.json")
+  .option("-n, --name <name>", "project name (defaults to the directory name)")
+  .option("--dry-run", "print profile changes without writing")
+  .action(async (opts: { name?: string; dryRun?: boolean }) => {
+    await runScan({ repoRoot: process.cwd(), projectName: opts.name, dryRun: opts.dryRun });
+  });
+
+const persona = program.command("persona").description("manage global personas and per-project overrides");
+persona
+  .command("new <slug>")
+  .description("create a global soul in ~/.hocus/personas, derived from a bundled role persona")
+  .option("--role <role>", "bundled role persona to derive from (defaults to the slug)")
+  .option("--cast <cast>", "naming cast for the new soul (defaults to the global config cast, else wizard)")
+  .option("--dry-run", "print the planned file without writing")
+  .action(async (slug: string, opts: { role?: string; cast?: string; dryRun?: boolean }) => {
+    await runPersonaNew({ slug, role: opts.role, cast: opts.cast, dryRun: opts.dryRun });
+  });
+persona
+  .command("tweak <slug>")
+  .description("write a project-level override for a global soul (same slug, only the fields that differ)")
+  .option("--project <name>", "project name the override applies to (required)", "")
+  .option("--triggers <list>", "extra triggers to add, comma-separated")
+  .option("--voice-note <note>", "extra voice note appended to the override")
+  .option("--dry-run", "print the planned file without writing")
+  .action(async (slug: string, opts: { project: string; triggers?: string; voiceNote?: string; dryRun?: boolean }) => {
+    if (!opts.project) throw new Error("--project <name> is required");
+    await runPersonaTweak({ slug, project: opts.project, triggers: opts.triggers, voiceNote: opts.voiceNote, dryRun: opts.dryRun });
+  });
+persona
+  .command("list")
+  .description("list the resolved cast for this repo with the winning layer per agent")
+  .option("-n, --name <name>", "project name (defaults to the directory name)")
+  .action(async (opts: { name?: string }) => {
+    await runPersonaList({ repoRoot: process.cwd(), projectName: opts.name });
+  });
+
+const memory = program.command("memory").description("agent memory in the global ~/.hocus/memory store");
+memory
+  .command("remember <id>")
+  .description("write a memory entry")
+  .requiredOption("--scope <scope>", "global, personas/<slug>, or projects/<name>")
+  .requiredOption("--title <title>", "entry title")
+  .option("--content <text>", "entry body (or pipe via --file)")
+  .option("--file <path>", "read the entry body from a file")
+  .option("--tags <list>", "comma-separated tags")
+  .option("--persona <slug>", "persona this memory belongs to")
+  .action(async (id: string, opts: { scope: string; title: string; content?: string; file?: string; tags?: string; persona?: string }) => {
+    const body = opts.content ?? (opts.file ? await (await import("node:fs/promises")).readFile(opts.file, "utf8") : "");
+    const entry = await createMemoryStore().remember(opts.scope as never, {
+      id, title: opts.title, body, tags: opts.tags?.split(",").map((t) => t.trim()).filter(Boolean), persona: opts.persona,
+    });
+    log.ok(`remembered ${entry.id} (version ${entry.version}) in ${entry.scope}`);
+  });
+memory
+  .command("recall [query]")
+  .description("list memory entries, optionally filtered by a substring")
+  .option("--scope <scope>", "restrict to one scope")
+  .action(async (query: string | undefined, opts: { scope?: string }) => {
+    const entries = await createMemoryStore().recall(opts.scope as never, query);
+    for (const e of entries) log.info(`${e.scope}/${e.id} — ${e.title} (v${e.version})`);
+    if (!entries.length) log.info("no entries");
+  });
+memory
+  .command("revise <id>")
+  .description("replace an entry's body; rejected if the version token is stale")
+  .requiredOption("--scope <scope>", "scope of the entry")
+  .requiredOption("--version <version>", "version token from the last read (stale-edit guard)")
+  .option("--content <text>", "new body (or --file)")
+  .option("--file <path>", "read the new body from a file")
+  .action(async (id: string, opts: { scope: string; version: string; content?: string; file?: string }) => {
+    const body = opts.content ?? (opts.file ? await (await import("node:fs/promises")).readFile(opts.file, "utf8") : "");
+    const entry = await createMemoryStore().revise(opts.scope as never, id, body, opts.version);
+    log.ok(`revised ${entry.id} → version ${entry.version}`);
+  });
+memory
+  .command("forget <id>")
+  .description("delete a memory entry")
+  .requiredOption("--scope <scope>", "scope of the entry")
+  .action(async (id: string, opts: { scope: string }) => {
+    await createMemoryStore().forget(opts.scope as never, id);
+    log.ok(`forgot ${opts.scope}/${id}`);
+  });
 
 program
   .command("tui")

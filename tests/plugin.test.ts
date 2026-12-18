@@ -71,6 +71,7 @@ test("initializeAgentPlugin preserves user MCP servers and top-level keys", asyn
     assert.deepEqual(config.mcpServers.context7, userContext7, "user entry must win");
     assert.ok(config.mcpServers.sequentialthinking, "missing hocus default");
     assert.ok(config.mcpServers["code-review-graph"], "missing hocus default");
+    assert.ok(config.mcpServers["context-mode"], "missing hocus default context-mode");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

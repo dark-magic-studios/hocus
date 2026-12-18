@@ -1,7 +1,8 @@
 import path from "node:path";
 import fsExtra from "fs-extra";
 const { pathExists, readdir } = fsExtra;
-import { PROJECT_PERSONAS_DIR, PROJECT_SKILLS_DIR } from "./paths.js";
+import { PROJECT_SKILLS_DIR } from "./paths.js";
+import { listResolvedSouls, type SoulLayer } from "./resolve.js";
 import { ALL_COMPILERS } from "../compilers/index.js";
 import { OPENCODE_AGENT_DIR } from "../compilers/opencode.js";
 
@@ -12,9 +13,17 @@ export interface TargetStatus {
   compiledCount: number;
 }
 
+export interface AgentLayerStatus {
+  id: string;
+  name: string;
+  /** Which resolution layers contributed, in resolution order (global < project-override < project). */
+  layers: SoulLayer[];
+}
+
 export interface HocusStatus {
   installed: boolean;
   agentCount: number;
+  agents: AgentLayerStatus[];
   skillCount: number;
   isUpToDate: boolean;
   statusMessage: string;
@@ -32,15 +41,38 @@ const WARD_AGENT_DIR: Record<string, string> = {
 };
 
 export async function getHocusStatus(repoRoot: string): Promise<HocusStatus> {
-  const personasDir = PROJECT_PERSONAS_DIR(repoRoot);
-  const personasExist = await pathExists(personasDir);
+  // Resolved cast: global ~/.hocus personas with per-project overrides,
+  // falling back to the legacy per-project .hocus/personas dir. A malformed
+  // soul must not take status down — degrade to the legacy per-file read.
+  let souls;
+  try {
+    souls = await listResolvedSouls(repoRoot);
+  } catch {
+    souls = undefined;
+  }
+  if (!souls) {
+    const dir = path.join(repoRoot, ".hocus", "personas");
+    const files = (await pathExists(dir))
+      ? (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(".soul.md"))
+      : [];
+    const { parseSoulFile } = await import("../schema/soul.js");
+    souls = [];
+    for (const file of files) {
+      try {
+        souls.push({ ...parseSoulFile(path.join(dir, file)), layers: ["project" as SoulLayer] });
+      } catch {
+        // skip malformed soul files, as before
+      }
+    }
+  }
+  const agents: AgentLayerStatus[] = souls.map((s) => ({
+    id: s.character,
+    name: s.display_name,
+    layers: s.layers,
+  }));
 
-  const personaFiles = personasExist
-    ? (await readdir(personasDir).catch(() => [])).filter((f) => f.endsWith(".soul.md"))
-    : [];
-
-  const agentCount = personaFiles.length;
-  const installed = personasExist && agentCount > 0;
+  const agentCount = souls.length;
+  const installed = agentCount > 0;
 
   // Count skills installed in .agents/skills, .agents/plugins/*/skills, .github/skills, .commandcode/skills, and legacy .claude/skills
   const skillNames = new Set<string>();
@@ -129,6 +161,7 @@ export async function getHocusStatus(repoRoot: string): Promise<HocusStatus> {
   return {
     installed,
     agentCount,
+    agents,
     skillCount,
     isUpToDate,
     statusMessage,

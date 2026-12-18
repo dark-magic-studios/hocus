@@ -37,6 +37,10 @@ export const AGY_MCP_SERVERS_CONFIG = {
     command: "npx",
     args: ["-y", "@upstash/context7-mcp"],
   },
+  "context-mode": {
+    command: "npx",
+    args: ["-y", "context-mode"],
+  },
 } as const;
 
 export const MCP_SERVERS_CONFIG = Object.fromEntries(

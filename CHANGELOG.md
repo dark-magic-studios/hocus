@@ -2,11 +2,17 @@
 
 ## [Unreleased]
 
+### 🚀 Major Features
+- **Global `~/.hocus` working directory (meta-harness pivot, DMS-699)**: hocus state moves from per-project `.hocus` to a single user-level, git-versioned `~/.hocus` shared across all projects — global personas, casts, memory, per-project scanner profiles, potions, and a token ledger. Repos keep only derived output (compiled provider files + a `{ "global": true }` pointer in `.hocus/config.json`). Resolution order: global persona < project override (same slug, only differing fields) < compiled file. New commands: `hocus migrate-global` (dry-run by default, `.new` conflict sidecars, never deletes or moves anything without `--apply` and explicit per-repo approval), `hocus scan` (writes `~/.hocus/projects/<name>/profile.json`), and `hocus persona new|tweak|list` for global souls and project overrides. `hocus init` is now global-first: it bootstraps `~/.hocus` (git repo, default cast, seeded personas), registers the project profile, and compiles from the resolved cast. `hocus cast`/`sync` resolve global + overrides, and the TUI deck plus the status header read the global store and show the winning layer per agent. `HOCUS_GLOBAL_DIR` overrides the store root (used by tests). See `docs/global-hocus.md`.
+- **Global agent memory (DMS-512)**: new `hocus memory remember|recall|revise|forget` commands backed by `~/.hocus/memory` with three scopes — `global` (cross-project user preferences), `personas/<slug>` (per-agent, cross-project), and `projects/<name>`. Entries are git-friendly markdown with a content-hash `version` token so stale concurrent edits are rejected, a path-traversal guard, and a 64 KB per-file cap. A bundled `memory` workspace rule tells every agent to keep cross-project user preferences in the `global` scope.
+- **`context-mode` MCP server ships by default**: `npx -y context-mode` is now part of the default MCP server set scaffolded into every provider (Claude Code, Cursor, Antigravity, and the `.agents/mcp_config.json` source of truth); user-defined servers still win on merge.
+
 ### ✨ Enhancements
 - **Publishable skills for `npx skills`**: a curated `skills/` directory at the repo root now ships 13 cast-independent Agent Skills (valid SKILL.md frontmatter + `license: MIT`), installable via `npx skills add dark-magic-studios/hocus`. Persona-bound and cast-referencing skills stay bundled-only; `tests/published-skills.test.ts` enforces the format, the curation bar, and drift against the bundled sources.
 
 ### 🔧 Internal
 - Removed stale standalone `scripts/absorb.ts` / `scripts/affix.ts` wrappers — use the `hocus absorb` / `hocus affix` commands instead.
+- Fixed an invalid named ESM import of `writeFile` from `fs-extra` in `hocus sync` (crashed under `tsx`/native ESM).
 - **Custom casts via an agent prompt**: `hocus recast <id> --create --prompt [theme]` now also writes `.hocus/casts/<id>.prompt.md` — a ready-made prompt (all 13 roles with their voices, JSON schema, naming rules) that the user can paste into any agent they select to generate the cast's name instructions. `hocus recast <id> --prompt` regenerates it for an existing cast, and the `hocus init` prompt mentions the option. New `src/utils/cast-prompt.ts` + tests in `tests/cast-prompt.test.ts`.
 
 ## [0.4.0] — 2026-09-23

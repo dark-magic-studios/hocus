@@ -224,7 +224,7 @@ hocus --silent     # skip boot animation
 
 ### `hocus init`
 
-Run once in the repo where you want the harness. Writes main entrypoint files (`AGENTS.md`, `CLAUDE.md`, `PRODUCT.md`, `MEMORY.md`, `TASKS.md`, `_potions/`, `_spells/`), copies the persona cast into `.hocus/personas/` for per-project editing, installs bundled skills and starter spells, and spawns an interactive initialization session with the founder persona using your preferred agent CLI.
+Run once in the repo where you want the harness. Bootstraps the global `~/.hocus` store if needed (git repo, default cast, seeded personas) and registers the repo's scanner profile there, writes main entrypoint files (`AGENTS.md`, `CLAUDE.md`, `PRODUCT.md`, `MEMORY.md`, `TASKS.md`, `_potions/`, `_spells/`), copies the persona cast into `.hocus/personas/` and marks `.hocus/config.json` with `{ "global": true }`, installs bundled skills and starter spells, and spawns an interactive initialization session with the founder persona using your preferred agent CLI.
 
 In a terminal, `hocus init` opens a wizard (↑/↓ move, Space toggles, Enter confirms, Esc goes back):
 
@@ -377,6 +377,25 @@ hocus recast my-team --delete
 
 Recast does not recompile agents. Run `hocus cast` afterwards.
 
+### Global `~/.hocus` store (meta-harness)
+
+Hocus keeps user-level state in a single git-versioned `~/.hocus` directory shared across all projects — global personas, casts, memory, and per-project scanner profiles. Repos keep only derived output (compiled provider files) plus a `{ "global": true }` pointer in `.hocus/config.json`. Resolution order: global persona < project override < compiled file. `hocus init` bootstraps the global store on first use and registers the repo in it. Full model: [docs/global-hocus.md](docs/global-hocus.md).
+
+```bash
+hocus migrate-global              # plan moving per-project .hocus state into ~/.hocus (dry-run)
+hocus migrate-global --apply      # perform it — never overwrites; conflicts land as <file>.new
+hocus scan                        # write ~/.hocus/projects/<name>/profile.json from a repo scan
+hocus persona new <slug>          # create a global soul
+hocus persona tweak <slug> --project <name>   # project-level field override
+hocus persona list                # resolved cast for this repo, winning layer per agent
+hocus memory remember <id> --scope global --title "..." --content "..."
+hocus memory recall [query] [--scope global|personas/<slug>|projects/<name>]
+hocus memory revise <id> --scope <scope> --version <token> --content "..."
+hocus memory forget <id> --scope <scope>
+```
+
+Memory entries are git-friendly markdown with a content-hash version token (stale concurrent edits are rejected), a traversal guard, and a 64 KB per-file cap. The `global` scope holds cross-project user preferences; `personas/<slug>` is per-agent; `projects/<name>` is per-repo. The bundled `memory` workspace rule explains the scopes to every agent, and the `context-mode` MCP server (`npx -y context-mode`) ships in the default MCP config of every scaffolded provider.
+
 ### `hocus absorb [persona]`
 
 Removes a persona from `.hocus/personas/` and moves every compiled agent that uses it onto a replacement persona. Hocus finds the dependent agent files across providers, rewrites them, re-parents any familiars derived from it, removes the source persona file, and refreshes `dashboard.html`.
@@ -397,6 +416,7 @@ hocus absorb dinesh --into gilfoyle --no-remove   # keep dinesh.soul.md
 | Variable | Values | Description |
 |---|---|---|
 | `HOCUS_ASCII` | `1` | Degrades unicode glyphs, progress bars, and borders to plain ASCII for minimal terminals and CI runners. |
+| `HOCUS_GLOBAL_DIR` | path | Overrides the global `~/.hocus` store root (used by the test suite; defaults to `~/.hocus`). |
 
 ---
 

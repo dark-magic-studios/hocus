@@ -1,9 +1,9 @@
 import path from "node:path";
 import fsExtra from "fs-extra";
-const { readdir, writeFile } = fsExtra;
+const { writeFile } = fsExtra;
 import { log } from "../utils/log.js";
-import { PROJECT_PERSONAS_DIR, PROJECT_POTIONS_DIR, PROJECT_SPELLS_DIR } from "../utils/paths.js";
-import { parseSoulFile } from "../schema/soul.js";
+import { PROJECT_POTIONS_DIR, PROJECT_SPELLS_DIR } from "../utils/paths.js";
+import { listResolvedSouls } from "../utils/resolve.js";
 import { readPotions } from "../schema/potion.js";
 import { readSpells, writeSpellsManifest } from "../schema/spell.js";
 import { renderDashboard } from "../templates/dashboard.js";
@@ -17,11 +17,7 @@ export interface SyncOptions {
 export async function runSync({ repoRoot, projectName }: SyncOptions): Promise<void> {
   const name = projectName ?? path.basename(repoRoot);
 
-  const personasDir = PROJECT_PERSONAS_DIR(repoRoot);
-  const personaFiles = (await readdir(personasDir).catch(() => [])).filter((f) =>
-    f.endsWith(".soul.md")
-  );
-  const souls = personaFiles.map((f) => parseSoulFile(path.join(personasDir, f)));
+  const souls = await listResolvedSouls(repoRoot, name);
   const potions = await readPotions(PROJECT_POTIONS_DIR(repoRoot));
   const spellsDir = PROJECT_SPELLS_DIR(repoRoot);
   const spells = await readSpells(spellsDir);
