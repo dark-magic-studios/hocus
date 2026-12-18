@@ -19,7 +19,7 @@ A cast controls three things together:
 2. **Display names** — `display_name` in soul frontmatter
 3. **Skill ids** — folder names under `.agents/skills/` and `name` in `SKILL.md` for persona-bound skills
 
-Generic skills (`graphify`, `atomic-commits`, etc.) are not renamed.
+Generic skills (`atomic-commits`, etc.) are not renamed.
 
 ## Switching casts
 
