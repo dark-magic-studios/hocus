@@ -300,3 +300,79 @@ export async function detectStack(repoRoot: string): Promise<DetectedStack> {
     packageManager,
   };
 }
+
+/**
+ * Meta-harness project profile (pivot Phase 2): one scan, three consumers —
+ * persona selection, the CI/gate command, and the dashboard. Stored at
+ * ~/.hocus/projects/<name>/profile.json by `hocus scan`.
+ */
+export interface ProjectProfile {
+  name: string;
+  scannedAt: string;
+  stack: DetectedStack;
+  commands: {
+    test?: string;
+    build?: string;
+    lint?: string;
+    typecheck?: string;
+  };
+  conventions: {
+    commitStyle?: string;
+  };
+  /** Linear workspace slug if a linear.app link is detectable, e.g. from README. */
+  linearWorkspace?: string;
+  /** Provider dirs already present in the repo (existing agent configs). */
+  existingAgentConfigs: string[];
+}
+
+const PROVIDER_DIR_SIGNALS: [string, string][] = [
+  [".claude/agents", "claude-code"],
+  [".codex/agents", "codex"],
+  [".opencode/agent", "opencode"],
+  [".cursor/agents", "cursor"],
+  [".agents/agents", "antigravity"],
+  [".commandcode/agents", "command-code"],
+  [".github/agents", "copilot"],
+];
+
+export async function buildProjectProfile(repoRoot: string, projectName?: string): Promise<ProjectProfile> {
+  const name = projectName ?? path.basename(repoRoot);
+  const stack = await detectStack(repoRoot);
+
+  const pkg = await readJson(path.join(repoRoot, "package.json")).catch(() => ({} as { scripts?: Record<string, string> }));
+  const scripts = pkg.scripts ?? {};
+  const pm = stack.packageManager ?? "npm";
+  const run = (script: string) => (pm === "npm" ? `npm run ${script}` : `${pm} run ${script}`);
+  const commands: ProjectProfile["commands"] = {};
+  if (scripts.test) commands.test = run("test");
+  if (scripts.build) commands.build = run("build");
+  if (scripts.lint) commands.lint = run("lint");
+  if (scripts.typecheck) commands.typecheck = run("typecheck");
+
+  const conventions: ProjectProfile["conventions"] = {};
+  const rootEntries = new Set(await readdir(repoRoot).catch(() => [] as string[]));
+  const commitlintSignals = [".commitlintrc", ".commitlintrc.json", ".commitlintrc.yml", "commitlint.config.js"];
+  const pkgText = JSON.stringify(pkg);
+  if (commitlintSignals.some((f) => rootEntries.has(f)) || pkgText.includes("@commitlint/")) {
+    conventions.commitStyle = "conventional";
+  }
+
+  const readme = await safeReadFile(path.join(repoRoot, "README.md"));
+  const linearMatch = readme.match(/linear\.app\/([a-z0-9-]+)/i);
+  const linearWorkspace = linearMatch ? linearMatch[1] : undefined;
+
+  const existingAgentConfigs: string[] = [];
+  for (const [rel, id] of PROVIDER_DIR_SIGNALS) {
+    if (await pathExists(path.join(repoRoot, rel))) existingAgentConfigs.push(id);
+  }
+
+  return {
+    name,
+    scannedAt: new Date().toISOString(),
+    stack,
+    commands,
+    conventions,
+    linearWorkspace,
+    existingAgentConfigs,
+  };
+}

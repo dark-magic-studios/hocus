@@ -45,6 +45,8 @@ import {
   transformSkillFrontmatterForCast,
 } from "../utils/cast.js";
 import { resolveValleySlug } from "../utils/cast-registry.js";
+import { ensureGlobalStore } from "../utils/global.js";
+import { runScan } from "./scan.js";
 import { recordPristineFiles } from "./upgrade.js";
 
 export interface InitOptions {
@@ -573,6 +575,13 @@ export async function runInit({
     `layout: ${format}${format === "plugin" ? ` (${pluginRelDir(pluginName)}/)` : ""}, ${symlinks ? "symlinked to .agents/" : "copied from .agents/"}`,
   );
 
+  // 0. Global-first bootstrap (meta-harness pivot, DMS-699): ensure the
+  //    user-level ~/.hocus store exists (git repo, default cast, seeded
+  //    personas) and link this repo into it via the scanner profile. The repo
+  //    keeps only derived output plus a pointer in .hocus/config.json.
+  await ensureGlobalStore({ cast, dryRun, spawnFn });
+  await runScan({ repoRoot, projectName, dryRun });
+
   // Determine existing cast from config (if any) before migration
   const configPath = path.join(repoRoot, ".hocus", "config.json");
   let existingCast: Cast | undefined;
@@ -675,7 +684,7 @@ export async function runInit({
     if (existingCast !== undefined && existingCast !== cast) {
       log.warn(`overwrote ${path.relative(repoRoot, configPath)} cast "${existingCast}" -> "${cast}"`);
     }
-    await writeHarnessConfig(repoRoot, { cast, providers, format, symlinks, runner, pluginName });
+    await writeHarnessConfig(repoRoot, { cast, providers, format, symlinks, runner, pluginName, global: true });
   }
 
   // 1b. MCP config (.agents/mcp_config.json is the source of truth) and, in

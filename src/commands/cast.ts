@@ -1,9 +1,8 @@
 import path from "node:path";
-import fsExtra from "fs-extra";
-const { readdir } = fsExtra;
+import { listResolvedSouls } from "../utils/resolve.js";
 import { log } from "../utils/log.js";
-import { PROJECT_PERSONAS_DIR, PROJECT_POTIONS_DIR, PROJECT_SPELLS_DIR } from "../utils/paths.js";
-import { parseSoulFile, type SoulFile } from "../schema/soul.js";
+import { PROJECT_POTIONS_DIR, PROJECT_SPELLS_DIR } from "../utils/paths.js";
+import type { SoulFile } from "../schema/soul.js";
 import { ALL_COMPILERS } from "../compilers/index.js";
 import type { Compiler, TargetId } from "../compilers/types.js";
 import { writeCompiledFile } from "../utils/files.js";
@@ -37,15 +36,11 @@ export async function runCast({ repoRoot, projectName, targets, dryRun = false }
     log.warn("couldn't detect a stack from this repo — compiling without repo-specific context");
   }
 
-  const personasDir = PROJECT_PERSONAS_DIR(repoRoot);
-  const personaFiles = (await readdir(personasDir).catch(() => [])).filter((f) =>
-    f.endsWith(".soul.md")
-  );
-  if (!personaFiles.length) {
-    log.error("no personas found in .hocus/personas/ — run `hocus init` first");
+  const souls = await listResolvedSouls(repoRoot, name);
+  if (!souls.length) {
+    log.error("no personas resolved — run `hocus persona new <slug>` or `hocus init` first");
     return;
   }
-  const souls = personaFiles.map((f) => parseSoulFile(path.join(personasDir, f)));
 
   // This is what makes `cast` different from the generic output `init`
   // produces: every compiled persona carries real context about the repo
