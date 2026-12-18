@@ -1,5 +1,6 @@
 import path from "node:path";
-import { writeFile } from "fs-extra";
+import fsExtra from "fs-extra";
+const { writeFile } = fsExtra;
 import { log } from "../utils/log.js";
 import { PROJECT_POTIONS_DIR, PROJECT_SPELLS_DIR } from "../utils/paths.js";
 import { listResolvedSouls } from "../utils/resolve.js";

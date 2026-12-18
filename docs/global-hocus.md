@@ -44,7 +44,7 @@ The global soul provides identity (`character`, `role`); an override with the sa
 | `hocus persona list` | Resolved cast for the repo with the winning layer per agent. |
 | `hocus memory remember\|recall\|revise\|forget` | Agent memory in `~/.hocus/memory` with scopes `global`, `personas/<slug>`, `projects/<name>`. DMS-512 mechanics: content-hash version token (stale edits rejected), path-traversal guard, 64 KB per-file cap. Recall is grep over markdown in v1. |
 
-`hocus cast` and `hocus sync` now compile/dashboard from the resolved set (global + overrides), not just the repo-local directory.
+`hocus cast` and `hocus sync` now compile/dashboard from the resolved set (global + overrides), not just the repo-local directory. The TUI deck reads personas, potions, and the ledger from `~/.hocus` first (legacy per-project paths as fallback), and the status header shows the winning layer per agent (`global`, `global+project-override`, or legacy `project`).
 
 ## `hocus init` is global-first
 

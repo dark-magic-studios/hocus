@@ -9,6 +9,7 @@ import { createMemoryStore, scopeDir, MemoryError, MAX_MEMORY_FILE_BYTES } from 
 import { buildProjectProfile } from "../src/scanners/detect-stack.js";
 import { runMigrateGlobal } from "../src/commands/migrate.js";
 import { ensureGlobalStore } from "../src/utils/global.js";
+import { getHocusStatus } from "../src/utils/status.js";
 import { GLOBAL_HOCUS_DIR, GLOBAL_PERSONAS_DIR, GLOBAL_CONFIG_FILE } from "../src/utils/paths.js";
 import { AGY_MCP_SERVERS_CONFIG, MCP_SERVERS_CONFIG } from "../src/utils/plugin.js";
 import type { SoulFile } from "../src/schema/soul.js";
@@ -212,4 +213,15 @@ test("resolveSoul: global layer + project override merge, layer order reported",
 test("context-mode MCP server ships by default in every provider MCP config", () => {
   assert.deepEqual(AGY_MCP_SERVERS_CONFIG["context-mode"], { command: "npx", args: ["-y", "context-mode"] });
   assert.deepEqual(MCP_SERVERS_CONFIG["context-mode"], { command: "npx", args: ["-y", "context-mode"], type: "stdio" });
+});
+
+test("getHocusStatus resolves agents from the global store and exposes the winning layer", async () => {
+  // The global store already holds jared (global + project-override) from the
+  // resolveSoul test above; status must report the resolved layers.
+  const status = await getHocusStatus(path.join(GLOBAL_HOCUS_DIR, "fixture"));
+  assert.equal(status.installed, true);
+  assert.equal(status.agentCount, 1);
+  const jared = status.agents.find((a) => a.id === "jared");
+  assert.ok(jared);
+  assert.deepEqual(jared!.layers, ["global", "project-override"]);
 });
