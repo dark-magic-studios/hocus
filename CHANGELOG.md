@@ -7,6 +7,7 @@
 
 ### 🔧 Internal
 - Removed stale standalone `scripts/absorb.ts` / `scripts/affix.ts` wrappers — use the `hocus absorb` / `hocus affix` commands instead.
+- **Custom casts via an agent prompt**: `hocus recast <id> --create --prompt [theme]` now also writes `.hocus/casts/<id>.prompt.md` — a ready-made prompt (all 13 roles with their voices, JSON schema, naming rules) that the user can paste into any agent they select to generate the cast's name instructions. `hocus recast <id> --prompt` regenerates it for an existing cast, and the `hocus init` prompt mentions the option. New `src/utils/cast-prompt.ts` + tests in `tests/cast-prompt.test.ts`.
 
 ## [0.4.0] — 2026-09-23
 

@@ -70,6 +70,23 @@ Create a template:
 hocus recast cyberpunk --create --label "Cyberpunk crew"
 ```
 
+### Let an agent invent the names
+
+The SOULs stay Silicon Valley based — a cast only renames the personas. To have
+an agent of your choice create the names, add `--prompt` (optionally with a theme):
+
+```bash
+hocus recast cyberpunk --create --prompt cyberpunk
+# writes .hocus/casts/cyberpunk.prompt.md — paste it into any agent you run;
+# it lists all 13 roles with their voices and returns the cast JSON.
+# Save the JSON as .hocus/casts/cyberpunk.json, then:
+hocus recast cyberpunk
+```
+
+`hocus recast cyberpunk --prompt` (without `--create`) regenerates the prompt for
+an existing custom cast. The `hocus init` prompt also mentions this option when it
+asks about the naming convention.
+
 Example `.hocus/casts/cyberpunk.json`:
 
 ```json
