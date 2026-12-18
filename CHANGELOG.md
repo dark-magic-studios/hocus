@@ -8,6 +8,10 @@
 - **`context-mode` MCP server ships by default**: `npx -y context-mode` is now part of the default MCP server set scaffolded into every provider (Claude Code, Cursor, Antigravity, and the `.agents/mcp_config.json` source of truth); user-defined servers still win on merge.
 
 ### ✨ Enhancements
+- **Publishable skills for `npx skills`**: a curated `skills/` directory at the repo root now ships 13 cast-independent Agent Skills (valid SKILL.md frontmatter + `license: MIT`), installable via `npx skills add dark-magic-studios/hocus`. Persona-bound and cast-referencing skills stay bundled-only; `tests/published-skills.test.ts` enforces the format, the curation bar, and drift against the bundled sources.
+
+### 🔧 Internal
+- Removed stale standalone `scripts/absorb.ts` / `scripts/affix.ts` wrappers — use the `hocus absorb` / `hocus affix` commands instead.
 - **Custom casts via an agent prompt**: `hocus recast <id> --create --prompt [theme]` now also writes `.hocus/casts/<id>.prompt.md` — a ready-made prompt (all 13 roles with their voices, JSON schema, naming rules) that the user can paste into any agent they select to generate the cast's name instructions. `hocus recast <id> --prompt` regenerates it for an existing cast, and the `hocus init` prompt mentions the option. New `src/utils/cast-prompt.ts` + tests in `tests/cast-prompt.test.ts`.
 
 ## [0.4.0] — 2026-09-23
