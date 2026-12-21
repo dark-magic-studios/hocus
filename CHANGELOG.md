@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### 🚀 Major Features
+- **hocus-mcp server scaffold (DMS-511)**: new `hocus mcp` subcommand boots an MCP server over stdio built on `@modelcontextprotocol/sdk`. `src/mcp/registry.ts` holds plain tool/resource definitions (SDK-free, so DMS-515/516/519 handlers slot in without server changes), `src/mcp/server.ts` binds them to the SDK, and `src/mcp/project-root.ts` resolves the project root by walking up to `.hocus/` or a soul file, so the server works from any subfolder. Starts with a `ping` tool; all logs go to stderr, stdout is protocol only.
+
 ## [0.5.0] — 2026-12-21
 
 ### 🚀 Major Features
