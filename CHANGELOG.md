@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] — 2026-12-21
 
 ### 🚀 Major Features
 - **Global `~/.hocus` working directory (meta-harness pivot, DMS-699)**: hocus state moves from per-project `.hocus` to a single user-level, git-versioned `~/.hocus` shared across all projects — global personas, casts, memory, per-project scanner profiles, potions, and a token ledger. Repos keep only derived output (compiled provider files + a `{ "global": true }` pointer in `.hocus/config.json`). Resolution order: global persona < project override (same slug, only differing fields) < compiled file. New commands: `hocus migrate-global` (dry-run by default, `.new` conflict sidecars, never deletes or moves anything without `--apply` and explicit per-repo approval), `hocus scan` (writes `~/.hocus/projects/<name>/profile.json`), and `hocus persona new|tweak|list` for global souls and project overrides. `hocus init` is now global-first: it bootstraps `~/.hocus` (git repo, default cast, seeded personas), registers the project profile, and compiles from the resolved cast. `hocus cast`/`sync` resolve global + overrides, and the TUI deck plus the status header read the global store and show the winning layer per agent. `HOCUS_GLOBAL_DIR` overrides the store root (used by tests). See `docs/global-hocus.md`.
