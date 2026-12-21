@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { makeEmptyRepo, cleanupRepo } from "./tui-fixtures.js";
-import { readSpells, writeSpellsManifest, categorizeSpell } from "../src/schema/spell.js";
+import { readSpells, writeSpellsManifest, categorizeSpell, resolveSpellArgs, interpolateSpell } from "../src/schema/spell.js";
 import { installSpells } from "../src/commands/init.js";
-import { PROJECT_SPELLS_DIR } from "../src/utils/paths.js";
+import { PROJECT_SPELLS_DIR, PACKAGE_ROOT } from "../src/utils/paths.js";
 
 test("readSpells returns empty array for non-existent or empty directory", async () => {
   const dir = makeEmptyRepo();
@@ -202,6 +202,142 @@ test("categorizeSpell automatically categorizes spells into incantations, wards,
     assert.ok(spells.some((s) => s.name === "no-secret-keys" && s.type === "curse"));
     assert.ok(spells.some((s) => s.name === "auto-deploy" && s.type === "ward"));
     assert.ok(spells.some((s) => s.name === "daily-standup" && s.type === "incantation"));
+  } finally {
+    cleanupRepo(dir);
+  }
+});
+
+test("readSpells parses the optional castable fields and defaults them when absent (ADR-0001)", async () => {
+  const dir = makeEmptyRepo();
+  const spellsDir = path.join(dir, ".hocus", "_spells");
+  try {
+    fs.mkdirSync(spellsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(spellsDir, "rich.md"),
+      [
+        "---",
+        "name: rich",
+        "type: incantation",
+        "description: Fully loaded spell",
+        "persona: dinesh",
+        "tags: [git, pr]",
+        "args:",
+        "  - name: ticket",
+        "    required: true",
+        "  - name: scope",
+        "    default: core",
+        "command: echo {{ticket}}",
+        "---",
+        "",
+        "Body referencing {{ticket}} and {{scope}}.",
+        "",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(spellsDir, "bare.md"),
+      ["---", "name: bare", "type: curse", "---", "", "Never do the thing", ""].join("\n"),
+    );
+
+    const spells = await readSpells(spellsDir);
+    assert.equal(spells.length, 2);
+
+    const rich = spells.find((s) => s.name === "rich");
+    assert.ok(rich);
+    assert.equal(rich.persona, "dinesh");
+    assert.deepEqual(rich.tags, ["git", "pr"]);
+    assert.equal(rich.command, "echo {{ticket}}");
+    assert.equal(rich.args.length, 2);
+    assert.equal(rich.args[0]?.name, "ticket");
+    assert.equal(rich.args[0]?.required, true);
+    assert.equal(rich.args[1]?.default, "core");
+    assert.equal(rich.args[1]?.required, false);
+
+    const bare = spells.find((s) => s.name === "bare");
+    assert.ok(bare);
+    assert.deepEqual(bare.tags, []);
+    assert.deepEqual(bare.args, []);
+    assert.equal(bare.persona, undefined);
+    assert.equal(bare.command, undefined);
+  } finally {
+    cleanupRepo(dir);
+  }
+});
+
+test("docs/spell-examples parse via readSpells and carry their declared fields", async () => {
+  const examplesDir = path.join(PACKAGE_ROOT, "docs", "spell-examples");
+  const spells = await readSpells(examplesDir);
+  assert.equal(spells.length, 3);
+
+  const review = spells.find((s) => s.name === "code-review-checklist");
+  assert.ok(review);
+  assert.equal(review.type, "incantation");
+  assert.equal(review.persona, "gilfoyle");
+  assert.deepEqual(review.tags, ["review", "quality"]);
+  assert.ok(review.args.some((a) => a.name === "pr" && a.required));
+  assert.ok(review.args.some((a) => a.name === "focus" && a.default === "correctness"));
+
+  const ward = spells.find((s) => s.name === "verify-on-test-fail");
+  assert.ok(ward);
+  assert.equal(ward.type, "ward");
+  assert.equal(ward.command, "npx tsx --test {{file}}");
+  assert.ok(ward.args.some((a) => a.name === "file" && a.required));
+
+  const curse = spells.find((s) => s.name === "no-secrets-in-logs");
+  assert.ok(curse);
+  assert.equal(curse.type, "curse");
+  assert.deepEqual(curse.tags, ["security", "secrets"]);
+  if (curse.type === "curse") {
+    assert.equal(curse.severity, "hard");
+  }
+});
+
+test("resolveSpellArgs applies defaults, rejects missing required args, ignores undeclared values", () => {
+  const spell = {
+    args: [
+      { name: "ticket", required: true, description: undefined, default: undefined },
+      { name: "scope", required: false, description: undefined, default: "core" },
+    ],
+  };
+
+  assert.deepEqual(resolveSpellArgs(spell, { ticket: "DMS-510" }), { ticket: "DMS-510", scope: "core" });
+  assert.deepEqual(resolveSpellArgs(spell, { ticket: "DMS-510", scope: "cli" }), { ticket: "DMS-510", scope: "cli" });
+  // Undeclared provided values are ignored
+  assert.deepEqual(resolveSpellArgs(spell, { ticket: "DMS-510", bogus: "x" }), { ticket: "DMS-510", scope: "core" });
+  // Missing required arg throws a clear error
+  assert.throws(() => resolveSpellArgs(spell, {}), /missing required spell args: ticket/);
+  // A spell with no declared args resolves to an empty record
+  assert.deepEqual(resolveSpellArgs({}, { anything: "goes" }), {});
+});
+
+test("interpolateSpell substitutes known placeholders and leaves unknown ones untouched", () => {
+  assert.equal(
+    interpolateSpell("Ref {{ticket}} in {{ scope }} — keep {{unknown}} as is", { ticket: "DMS-510", scope: "cli" }),
+    "Ref DMS-510 in cli — keep {{unknown}} as is",
+  );
+  assert.equal(interpolateSpell("no placeholders", {}), "no placeholders");
+  assert.equal(interpolateSpell("{{file}}", { file: "a.test.ts" }), "a.test.ts");
+});
+
+test("writeSpellsManifest includes tags when present and omits them when empty", async () => {
+  const dir = makeEmptyRepo();
+  const spellsDir = path.join(dir, ".hocus", "_spells");
+  try {
+    fs.mkdirSync(spellsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(spellsDir, "tagged.md"),
+      ["---", "name: tagged", "type: incantation", "tags: [git]", "---", "", "Body", ""].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(spellsDir, "untagged.md"),
+      ["---", "name: untagged", "type: incantation", "---", "", "Body", ""].join("\n"),
+    );
+
+    const manifestPath = await writeSpellsManifest(spellsDir);
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const tagged = manifest.spells.find((s: { name: string }) => s.name === "tagged");
+    const untagged = manifest.spells.find((s: { name: string }) => s.name === "untagged");
+    assert.deepEqual(tagged.tags, ["git"]);
+    assert.equal(untagged.tags, undefined);
   } finally {
     cleanupRepo(dir);
   }

@@ -5,10 +5,31 @@ const { readFile, pathExists, writeFile } = fsExtra;
 import fg from "fast-glob";
 import { z } from "zod";
 
+export const SpellArgSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  required: z.boolean().default(false),
+  default: z.string().optional(),
+});
+
+export type SpellArg = z.infer<typeof SpellArgSchema>;
+
+/**
+ * Optional fields every spell type may carry (ADR-0001, DMS-510). All are
+ * optional so spell files written before this format parse unchanged.
+ */
+const CastableFields = {
+  persona: z.string().min(1).optional(),
+  tags: z.array(z.string()).default([]),
+  args: z.array(SpellArgSchema).default([]),
+  command: z.string().min(1).optional(),
+};
+
 export const IncantationFrontmatterSchema = z.object({
   name: z.string().min(1),
   type: z.literal("incantation"),
   description: z.string().optional(),
+  ...CastableFields,
 });
 
 export const WardFrontmatterSchema = z.object({
@@ -17,6 +38,7 @@ export const WardFrontmatterSchema = z.object({
   trigger: z.string().min(1).default("after-task-complete"),
   calls: z.string().min(1).optional(),
   description: z.string().optional(),
+  ...CastableFields,
 });
 
 export const CurseFrontmatterSchema = z.object({
@@ -24,6 +46,7 @@ export const CurseFrontmatterSchema = z.object({
   type: z.literal("curse"),
   severity: z.enum(["hard", "soft"]).default("hard"),
   description: z.string().optional(),
+  ...CastableFields,
 });
 
 export const SpellFrontmatterSchema = z.discriminatedUnion("type", [
@@ -129,6 +152,7 @@ export interface SpellsManifestEntry {
   trigger?: string;
   calls?: string;
   severity?: "hard" | "soft";
+  tags?: string[];
 }
 
 export interface SpellsManifest {
@@ -229,6 +253,7 @@ export async function writeSpellsManifest(
     } else if (s.type === "curse") {
       base.severity = s.severity;
     }
+    if (s.tags?.length) base.tags = s.tags;
     return base;
   });
 
@@ -240,4 +265,40 @@ export async function writeSpellsManifest(
 
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
   return manifestPath;
+}
+
+export type SpellArgValues = Record<string, string>;
+
+/**
+ * Merges provided values over declared defaults and rejects missing required
+ * args with a clear error. Undeclared provided values are ignored — declare
+ * every arg you use (ADR-0001).
+ */
+export function resolveSpellArgs(
+  spell: { args?: SpellArg[] },
+  provided: SpellArgValues = {},
+): SpellArgValues {
+  const resolved: SpellArgValues = {};
+  const missing: string[] = [];
+  for (const arg of spell.args ?? []) {
+    const value = provided[arg.name] ?? arg.default;
+    if (value === undefined) {
+      if (arg.required) missing.push(arg.name);
+      continue;
+    }
+    resolved[arg.name] = value;
+  }
+  if (missing.length) {
+    throw new Error(`missing required spell args: ${missing.join(", ")}`);
+  }
+  return resolved;
+}
+
+/**
+ * Substitutes {{arg-name}} placeholders with resolved values. Unknown
+ * placeholders are left untouched — lenient on purpose, matching
+ * readSpells' skip-don't-throw philosophy.
+ */
+export function interpolateSpell(text: string, values: SpellArgValues): string {
+  return text.replace(/\{\{\s*([A-Za-z0-9_-]+)\s*\}\}/g, (match, name: string) => values[name] ?? match);
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### ✨ Enhancements
+- **Spell format spec for hocus-mcp (DMS-510)**: `docs/adr/0001-atomic-spell-format.md` + `docs/SPELL.md` define the atomic cast-command spell format the MCP server will serve. Spells keep their incantation/ward/curse types and gain optional `tags`, `persona`, `args` (with `required`/`default`), and a `command` shell template — all backward compatible, so every existing `_spells/` file parses unchanged. New `resolveSpellArgs`/`interpolateSpell` helpers in `src/schema/spell.ts` resolve `{{arg}}` placeholders, manifests now carry `tags`, and three validated examples live in `docs/spell-examples/`.
+
 ## [0.5.0] — 2026-12-21
 
 ### 🚀 Major Features
