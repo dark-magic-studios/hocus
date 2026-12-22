@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { Command } from "commander";
 import { runInit } from "./commands/init.js";
 import { runCast } from "./commands/cast.js";
+import { runMcp } from "./commands/mcp.js";
 import { runAdd } from "./commands/add.js";
 import { runSkillAdd } from "./commands/skill.js";
 import { runSync } from "./commands/sync.js";
@@ -141,6 +142,13 @@ program
       targets,
       dryRun: opts.dryRun,
     });
+  });
+
+program
+  .command("mcp")
+  .description("start the hocus MCP server over stdio (spells, potions, souls, memory, summon)")
+  .action(async () => {
+    await runMcp({ cwd: process.cwd(), version: VERSION });
   });
 
 program
