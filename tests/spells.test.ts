@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { makeEmptyRepo, cleanupRepo } from "./tui-fixtures.js";
-import { readSpells, writeSpellsManifest, categorizeSpell, resolveSpellArgs, interpolateSpell } from "../src/schema/spell.js";
+import { readSpells, writeSpellsManifest, categorizeSpell, resolveSpellArgs, interpolateSpell, SpellArgSchema, IncantationFrontmatterSchema } from "../src/schema/spell.js";
 import { installSpells } from "../src/commands/init.js";
 import { PROJECT_SPELLS_DIR, PACKAGE_ROOT } from "../src/utils/paths.js";
 
@@ -316,6 +316,79 @@ test("interpolateSpell substitutes known placeholders and leaves unknown ones un
   );
   assert.equal(interpolateSpell("no placeholders", {}), "no placeholders");
   assert.equal(interpolateSpell("{{file}}", { file: "a.test.ts" }), "a.test.ts");
+});
+
+test("spell arg names must match the placeholder pattern [A-Za-z0-9_-]+", () => {
+  // Names interpolateSpell can actually substitute are accepted
+  assert.ok(SpellArgSchema.safeParse({ name: "ticket" }).success);
+  assert.ok(SpellArgSchema.safeParse({ name: "file-path_2" }).success);
+  // Names the substitution engine cannot honor are rejected (review finding 1)
+  assert.equal(SpellArgSchema.safeParse({ name: "file path" }).success, false);
+  assert.equal(SpellArgSchema.safeParse({ name: "" }).success, false);
+  assert.equal(SpellArgSchema.safeParse({ name: "tick.et" }).success, false);
+});
+
+test("spell args reject required+default and duplicate names at parse time", () => {
+  // required + default is silently self-contradictory (review nit 3)
+  assert.equal(
+    SpellArgSchema.safeParse({ name: "ticket", required: true, default: "DMS-1" }).success,
+    false,
+  );
+  const spellWith = (args: unknown[]) => ({
+    name: "s",
+    type: "incantation",
+    args,
+  });
+  // Duplicate arg names: last one used to win silently (review nit 4)
+  assert.equal(
+    IncantationFrontmatterSchema.safeParse(
+      spellWith([
+        { name: "ticket", required: true },
+        { name: "ticket", default: "x" },
+      ]),
+    ).success,
+    false,
+  );
+  assert.ok(
+    IncantationFrontmatterSchema.safeParse(
+      spellWith([
+        { name: "ticket", required: true },
+        { name: "scope", default: "core" },
+      ]),
+    ).success,
+  );
+});
+
+test("resolveSpellArgs throws on duplicate names and treats empty string as missing", () => {
+  // Direct callers bypass the schema, so the helper guards itself (review nit 4)
+  assert.throws(
+    () =>
+      resolveSpellArgs(
+        { args: [{ name: "ticket" }, { name: "ticket" }] },
+        { ticket: "x" },
+      ),
+    /duplicate spell arg name: ticket/,
+  );
+
+  const spell = {
+    args: [
+      { name: "ticket", required: true, description: undefined, default: undefined },
+      { name: "scope", required: false, description: undefined, default: "core" },
+      { name: "note", required: false, description: undefined, default: undefined },
+    ],
+  };
+  // '' cannot satisfy a required arg (review nit 7)
+  assert.throws(() => resolveSpellArgs(spell, { ticket: "" }), /missing required spell args: ticket/);
+  // '' falls back to the declared default
+  assert.deepEqual(resolveSpellArgs(spell, { ticket: "DMS-510", scope: "" }), {
+    ticket: "DMS-510",
+    scope: "core",
+  });
+  // '' on an optional arg without default resolves to omitted
+  assert.deepEqual(resolveSpellArgs(spell, { ticket: "DMS-510", note: "" }), {
+    ticket: "DMS-510",
+    scope: "core",
+  });
 });
 
 test("writeSpellsManifest includes tags when present and omits them when empty", async () => {

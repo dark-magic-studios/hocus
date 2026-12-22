@@ -57,7 +57,11 @@ Every spell keeps the existing discriminated `type`
 | `args` | Arg[] | declared parameters, see below |
 | `command` | string | optional shell command template |
 
-`args` entries: `{ name, description?, required?, default? }`.
+`args` entries: `{ name, description?, required?, default? }`. Arg `name`
+must match `[A-Za-z0-9_-]+` — the exact pattern `interpolateSpell`
+substitutes — an arg cannot set both `required` and `default`, and names
+must be unique within one spell. All three rules are enforced by the zod
+schema at parse time and by `resolveSpellArgs` for direct callers.
 
 Wards keep `trigger` + `calls`; curses keep `severity`. **All new fields are
 optional, so every existing spell file parses unchanged — no migration, no
@@ -76,6 +80,21 @@ placeholders. Substitution is done by `interpolateSpell()`; values come from
 `resolveSpellArgs()`, which applies declared defaults and rejects missing
 required args with a clear error. Unknown placeholders are left untouched
 (lenient, matching `readSpells`' skip-don't-throw philosophy).
+
+**Trust boundary for `command` + `{{arg}}`.** Interpolated output is data,
+not an instruction to execute. No code in hocus executes a `command`
+template — neither this PR nor the DMS-511 server runs one. The only party
+that may execute an interpolated command is the host that surfaces
+`read_spell` output (the MCP client, an agent, or a user at a shell), and
+that host must:
+
+- treat every `{{arg}}` value as untrusted input and never splice it into
+  `sh -c` / `cmd /c` by string concatenation — pass it as a separate argv
+  entry (e.g. `execFile`/`spawn` with an argument array) or apply rigorous
+  platform shell quoting;
+- require explicit user confirmation before executing, every time;
+- refuse to run when a required arg is missing or a placeholder is left
+  unresolved after substitution.
 
 ### 4. Can a potion reference spells by slug?
 
@@ -100,7 +119,13 @@ works unchanged on day one.
   wrappers over `readSpells` + `resolveSpellArgs` + `interpolateSpell` —
   all three exist as of this ADR's schema change.
 - `writeSpellsManifest` now includes `tags` per entry when present, so
-  manifest consumers can filter without parsing every file.
+  manifest consumers can filter without parsing every file. The manifest
+  entry is deliberately tags-only among the castable fields: it is a
+  lightweight index, and `persona`/`args`/`command` are cast-time details
+  that `read_spell` resolves by full parse (DMS-515).
+- `GLOBAL_SPELLS_DIR` (`src/utils/paths.ts`) is exported now for symmetry
+  with `GLOBAL_POTIONS_DIR` and has no consumers yet; DMS-515 is its first
+  consumer. It is intentional surface, not dead code.
 - Existing `_spells/` content in every installed project keeps working
   untouched. Starter spells and `rules/spells.md` gain the new fields in a
   follow-up, not in this PR.

@@ -47,13 +47,18 @@ Prompt text for the agent. May reference {{ticket}} and {{scope}}.
 | `tags` | no | all | YAML list of strings; powers `list_spells(tag?)` |
 | `persona` | no | all | owning persona slug, e.g. `dinesh` or `merlin` |
 | `args` | no | all | list of `{ name, description?, required?, default? }` |
-| `command` | no | all | shell command template; the host decides whether to run it |
+| `command` | no | all | shell command template; never executed by hocus itself, the host decides whether to run it (see trust boundary below) |
 | `trigger` | ward only | wards | lifecycle event, e.g. `after-task-complete` |
 | `calls` | no | wards | slug of the incantation this ward casts |
 | `severity` | curse only | curses | `hard` (stop and ask) or `soft` (flag and proceed) |
 
 All fields beyond `name`/`type` are optional. Every spell file written before
 this format parses unchanged — there is no migration.
+
+`manifest.json` is a lightweight index: it carries `tags` per entry so
+listing and tag-filtering never parse every file. `persona`/`args`/`command`
+stay out of it on purpose — they are cast-time details that `read_spell`
+resolves by full parse.
 
 ## Spell types
 
@@ -69,12 +74,22 @@ this format parses unchanged — there is no migration.
 Declared `args` parameterize the body and the `command` template:
 
 - Placeholders look like `{{arg-name}}` (whitespace inside the braces is
-  ignored).
+  ignored). Arg `name` must match `[A-Za-z0-9_-]+`, the same pattern — any
+  other name can never be substituted.
+- An arg cannot set both `required` and `default`, and arg names must be
+  unique within a spell. The schema rejects both at parse time.
 - `resolveSpellArgs(spell, provided)` merges provided values over declared
   `default`s and throws a clear error listing any missing `required` args.
+  An empty-string value counts as missing: it cannot satisfy a `required`
+  arg, and a declared `default` still applies.
 - `interpolateSpell(text, values)` substitutes known placeholders and leaves
   unknown ones untouched.
 - Undeclared provided values are ignored — declare every arg you use.
+
+`command` is a template only: nothing in hocus executes it. A host that
+chooses to run an interpolated command must confirm with the user first and
+pass arg values as separate argv entries, never by concatenating them into
+a shell string (trust boundary, ADR-0001 section 3).
 
 ## Potions referencing spells
 
