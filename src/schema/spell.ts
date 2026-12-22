@@ -5,10 +5,53 @@ const { readFile, pathExists, writeFile } = fsExtra;
 import fg from "fast-glob";
 import { z } from "zod";
 
+export const SpellArgSchema = z
+  .object({
+    // Must match the {{arg-name}} placeholder pattern in interpolateSpell,
+    // otherwise a declared arg can never be substituted (ADR-0001).
+    name: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+$/, "arg name must match [A-Za-z0-9_-]+ so {{arg-name}} placeholders resolve"),
+    description: z.string().optional(),
+    required: z.boolean().default(false),
+    default: z.string().optional(),
+  })
+  .refine((arg) => !(arg.required && arg.default !== undefined), {
+    message: "arg cannot set both required and default",
+  });
+
+export type SpellArg = z.infer<typeof SpellArgSchema>;
+
+/**
+ * Optional fields every spell type may carry (ADR-0001, DMS-510). All are
+ * optional so spell files written before this format parse unchanged.
+ */
+const CastableFields = {
+  persona: z.string().min(1).optional(),
+  tags: z.array(z.string()).default([]),
+  args: z
+    .array(SpellArgSchema)
+    .default([])
+    .superRefine((args, ctx) => {
+      const seen = new Set<string>();
+      for (const arg of args) {
+        if (seen.has(arg.name)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `duplicate arg name: ${arg.name}`,
+          });
+        }
+        seen.add(arg.name);
+      }
+    }),
+  command: z.string().min(1).optional(),
+};
+
 export const IncantationFrontmatterSchema = z.object({
   name: z.string().min(1),
   type: z.literal("incantation"),
   description: z.string().optional(),
+  ...CastableFields,
 });
 
 export const WardFrontmatterSchema = z.object({
@@ -17,6 +60,7 @@ export const WardFrontmatterSchema = z.object({
   trigger: z.string().min(1).default("after-task-complete"),
   calls: z.string().min(1).optional(),
   description: z.string().optional(),
+  ...CastableFields,
 });
 
 export const CurseFrontmatterSchema = z.object({
@@ -24,6 +68,7 @@ export const CurseFrontmatterSchema = z.object({
   type: z.literal("curse"),
   severity: z.enum(["hard", "soft"]).default("hard"),
   description: z.string().optional(),
+  ...CastableFields,
 });
 
 export const SpellFrontmatterSchema = z.discriminatedUnion("type", [
@@ -121,6 +166,12 @@ export type CurseSpell = CurseFrontmatter & {
 
 export type Spell = IncantationSpell | WardSpell | CurseSpell;
 
+/**
+ * Lightweight index entry for manifest.json. Deliberately tags-only among
+ * the castable fields: the manifest exists so listing and tag-filtering
+ * never need to parse every spell file, while persona/args/command are
+ * cast-time details that read_spell resolves by full parse (ADR-0001).
+ */
 export interface SpellsManifestEntry {
   name: string;
   type: "incantation" | "ward" | "curse";
@@ -129,6 +180,7 @@ export interface SpellsManifestEntry {
   trigger?: string;
   calls?: string;
   severity?: "hard" | "soft";
+  tags?: string[];
 }
 
 export interface SpellsManifest {
@@ -229,6 +281,7 @@ export async function writeSpellsManifest(
     } else if (s.type === "curse") {
       base.severity = s.severity;
     }
+    if (s.tags?.length) base.tags = s.tags;
     return base;
   });
 
@@ -240,4 +293,48 @@ export async function writeSpellsManifest(
 
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
   return manifestPath;
+}
+
+export type SpellArgValues = Record<string, string>;
+
+/**
+ * Merges provided values over declared defaults and rejects missing required
+ * args with a clear error. Undeclared provided values are ignored — declare
+ * every arg you use (ADR-0001). Duplicate arg names throw, and an empty
+ * string counts as missing: it cannot satisfy a required arg and a declared
+ * default still applies.
+ */
+export function resolveSpellArgs(
+  spell: { args?: SpellArg[] },
+  provided: SpellArgValues = {},
+): SpellArgValues {
+  const resolved: SpellArgValues = {};
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (const arg of spell.args ?? []) {
+    if (seen.has(arg.name)) {
+      throw new Error(`duplicate spell arg name: ${arg.name}`);
+    }
+    seen.add(arg.name);
+    const providedValue = provided[arg.name];
+    const value = providedValue === undefined || providedValue === "" ? arg.default : providedValue;
+    if (value === undefined || value === "") {
+      if (arg.required) missing.push(arg.name);
+      continue;
+    }
+    resolved[arg.name] = value;
+  }
+  if (missing.length) {
+    throw new Error(`missing required spell args: ${missing.join(", ")}`);
+  }
+  return resolved;
+}
+
+/**
+ * Substitutes {{arg-name}} placeholders with resolved values. Unknown
+ * placeholders are left untouched — lenient on purpose, matching
+ * readSpells' skip-don't-throw philosophy.
+ */
+export function interpolateSpell(text: string, values: SpellArgValues): string {
+  return text.replace(/\{\{\s*([A-Za-z0-9_-]+)\s*\}\}/g, (match, name: string) => values[name] ?? match);
 }

@@ -58,6 +58,7 @@ export const GLOBAL_CASTS_DIR = path.join(GLOBAL_HOCUS_DIR, "casts");
 export const GLOBAL_CONFIG_FILE = path.join(GLOBAL_HOCUS_DIR, "config.json");
 export const GLOBAL_MEMORY_DIR = path.join(GLOBAL_HOCUS_DIR, "memory");
 export const GLOBAL_POTIONS_DIR = path.join(GLOBAL_HOCUS_DIR, "_potions");
+export const GLOBAL_SPELLS_DIR = path.join(GLOBAL_HOCUS_DIR, "_spells");
 export const GLOBAL_LEDGER_FILE = path.join(GLOBAL_HOCUS_DIR, "ledger.jsonl");
 
 /** Per-project slot inside the global store: profile + persona overrides. */
